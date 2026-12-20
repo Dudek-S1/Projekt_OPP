@@ -19,6 +19,10 @@ namespace Projekt_OPP
         private readonly ZamowienieRepository _zamowienieRepo;
         private readonly DostawaRepository _dostawaRepo;
 
+        private readonly CechaRepository _cechaRepo;
+        private TabControl _tabs = null!;
+        private TabPage _tabCechy = null!;
+
         // Kontrolki - Produkty
         private DataGridView _dgvProdukty = null!;
         private TextBox _txtSzukajProd = null!, _txtProdNazwa = null!, _txtProdSku = null!,
@@ -55,6 +59,12 @@ namespace Projekt_OPP
         private NumericUpDown _numPzIlosc = null!;
         private DateTimePicker _dtpPzData = null!;
 
+        // Kontrolki - Cechy techniczne
+        private ComboBox _cbCechaProdukt = null!, _cbCechaSlownik = null!;
+        private DataGridView _dgvProduktCechy = null!, _dgvSlownikCech = null!;
+        private TextBox _txtCechaWartosc = null!, _txtSlownikCechaNazwa = null!, _txtSlownikCechaJedn = null!;
+        private int _wybranaCechaProduktuId, _wybranaDefCechyId;
+
         public Form1(DatabaseContext db)
         {
             _slownikRepo = new SlownikRepository(db);
@@ -63,19 +73,22 @@ namespace Projekt_OPP
             _stanRepo = new StanMagazynowyRepository(db);
             _zamowienieRepo = new ZamowienieRepository(db);
             _dostawaRepo = new DostawaRepository(db);
+            _cechaRepo = new CechaRepository(db);
 
             Text = "System Zarządzania Magazynem – Technika Grzewcza, Wentylacyjna i Metalowa";
             Size = new Size(1260, 760);
             MinimumSize = new Size(1050, 650);
             StartPosition = FormStartPosition.CenterScreen;
 
-            var tabs = new TabControl { Dock = DockStyle.Fill };
-            tabs.TabPages.Add(ZbudujZakladkeProdukty());
-            tabs.TabPages.Add(ZbudujZakladkeStany());
-            tabs.TabPages.Add(ZbudujZakladkeKlienci());
-            tabs.TabPages.Add(ZbudujZakladkeZamowienia());
-            tabs.TabPages.Add(ZbudujZakladkeDostawy());
-            Controls.Add(tabs);
+            _tabs = new TabControl { Dock = DockStyle.Fill };
+            _tabs.TabPages.Add(ZbudujZakladkeProdukty());
+            _tabs.TabPages.Add(ZbudujZakladkeStany());
+            _tabs.TabPages.Add(ZbudujZakladkeKlienci());
+            _tabs.TabPages.Add(ZbudujZakladkeZamowienia());
+            _tabs.TabPages.Add(ZbudujZakladkeDostawy());
+            _tabCechy = ZbudujZakladkeCechy();
+            _tabs.TabPages.Add(_tabCechy);
+            Controls.Add(_tabs);
 
             OdswiezWszystko();
         }
@@ -150,6 +163,18 @@ namespace Projekt_OPP
             var btnCzysc = new Button { Text = "Wyczyść", Location = new Point(360, 105), Width = 95, Height = 32 };
             var btnOop = new Button { Text = "Szczegóły OOP wybranego", Location = new Point(465, 105), Width = 185, Height = 32 };
 
+            var btnCechy = new Button { Text = "Cechy techniczne", Location = new Point(660, 105), Width = 145, Height = 32 };
+            btnCechy.Click += (_, _) =>
+            {
+                if (_dgvProdukty.CurrentRow?.DataBoundItem is not ProduktBazowy p)
+                {
+                    MessageBox.Show("Najpierw wybierz produkt z tabeli.", "Uwaga", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    return;
+                }
+                _tabs.SelectedTab = _tabCechy;
+                _cbCechaProdukt.SelectedValue = p.Id;
+            };
+
             btnDodaj.Click += (_, _) => Wykonaj(() => { _produktRepo.Dodaj(ZbudujProduktZFormularza(0)); OdswiezWszystko(); });
             btnZapisz.Click += (_, _) => Wykonaj(() =>
             {
@@ -192,7 +217,7 @@ namespace Projekt_OPP
             Lbl("Sprzedaż netto:", 215, 65), _txtProdCenaSprz,
             Lbl("Stan min.:", 425, 65), _txtProdStanMin,
             Lbl("Waga kg:", 580, 65), _txtProdWaga, _chkProdAktywny,
-            btnDodaj, btnZapisz, btnUsun, btnCzysc, btnOop
+            btnDodaj, btnZapisz, btnUsun, btnCzysc, btnOop,btnCechy
             });
 
             page.Controls.Add(_dgvProdukty);
@@ -530,6 +555,189 @@ namespace Projekt_OPP
             return page;
         }
 
+        private TabPage ZbudujZakladkeCechy()
+        {
+            var page = new TabPage("Cechy techniczne");
+            var layout = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                ColumnCount = 2,
+                RowCount = 1,
+                Padding = new Padding(6)
+            };
+            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 60f));
+            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 40f));
+            layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
+
+            // --- LEWA STRONA: cechy wybranego produktu ---
+            var leftPanel = new Panel { Dock = DockStyle.Fill, Margin = new Padding(0, 0, 6, 0) };
+
+            var topLeft = new Panel { Dock = DockStyle.Top, Height = 46 };
+            _cbCechaProdukt = new ComboBox
+            {
+                Location = new Point(70, 10),
+                Width = 420,
+                DropDownStyle = ComboBoxStyle.DropDownList
+            };
+            _cbCechaProdukt.SelectedIndexChanged += (_, _) => OdswiezCechyProduktu();
+            topLeft.Controls.AddRange(new Control[] { Lbl("Produkt:", 10, 13), _cbCechaProdukt });
+
+            _dgvProduktCechy = NowyGrid();
+            _dgvProduktCechy.DataBindingComplete += (_, _) =>
+            {
+                UkryjKolumne(_dgvProduktCechy, "Id");
+                UkryjKolumne(_dgvProduktCechy, "IdProduktu");
+                UkryjKolumne(_dgvProduktCechy, "IdCechy");
+                UstawNaglowek(_dgvProduktCechy, "NazwaCechy", "Cecha");
+                UstawNaglowek(_dgvProduktCechy, "Wartosc", "Wartość");
+                UstawNaglowek(_dgvProduktCechy, "Jednostka", "Jednostka");
+                UstawNaglowek(_dgvProduktCechy, "WartoscZJednostka", "Pełny zapis");
+            };
+            _dgvProduktCechy.SelectionChanged += (_, _) =>
+            {
+                if (_dgvProduktCechy.CurrentRow?.DataBoundItem is not ProduktCecha pc) return;
+                _wybranaCechaProduktuId = pc.IdCechy;
+                _cbCechaSlownik.SelectedValue = pc.IdCechy;
+                _txtCechaWartosc.Text = pc.Wartosc;
+            };
+
+            var bottomLeft = new GroupBox
+            {
+                Text = "Dodaj / edytuj cechę wybranego produktu",
+                Dock = DockStyle.Bottom,
+                Height = 125
+            };
+            _cbCechaSlownik = new ComboBox
+            {
+                Location = new Point(62, 26),
+                Width = 230,
+                DropDownStyle = ComboBoxStyle.DropDownList
+            };
+            _txtCechaWartosc = new TextBox { Location = new Point(365, 26), Width = 170 };
+
+            var btnZapiszCecheProd = new Button { Text = "Dodaj / Zapisz wartość", Location = new Point(10, 70), Width = 175, Height = 32 };
+            var btnUsunCecheProd = new Button { Text = "Usuń z produktu", Location = new Point(195, 70), Width = 135, Height = 32 };
+            var btnCzyscCecheProd = new Button { Text = "Wyczyść", Location = new Point(340, 70), Width = 95, Height = 32 };
+
+            btnZapiszCecheProd.Click += (_, _) => Wykonaj(() =>
+            {
+                if (_cbCechaProdukt.SelectedItem is not ProduktBazowy prod)
+                    throw new ArgumentException("Wybierz produkt.");
+                if (_cbCechaSlownik.SelectedItem is not CechaTechniczna cecha)
+                    throw new ArgumentException("Wybierz cechę ze słownika.");
+                _cechaRepo.ZapiszCecheProduktu(prod.Id, cecha.Id, _txtCechaWartosc.Text);
+                OdswiezCechyProduktu();
+            });
+            btnUsunCecheProd.Click += (_, _) => Wykonaj(() =>
+            {
+                if (_cbCechaProdukt.SelectedItem is not ProduktBazowy prod || _wybranaCechaProduktuId == 0)
+                    throw new ArgumentException("Wybierz cechę produktu do usunięcia.");
+                if (MessageBox.Show("Usunąć wybraną cechę z tego produktu?", "Potwierdzenie", MessageBoxButtons.YesNo) == DialogResult.Yes)
+                {
+                    _cechaRepo.UsunCecheProduktu(prod.Id, _wybranaCechaProduktuId);
+                    OdswiezCechyProduktu();
+                }
+            });
+            btnCzyscCecheProd.Click += (_, _) => WyczyscCecheProduktu();
+
+            bottomLeft.Controls.AddRange(new Control[]
+            {
+        Lbl("Cecha:", 10, 29), _cbCechaSlownik,
+        Lbl("Wartość:", 302, 29), _txtCechaWartosc,
+        btnZapiszCecheProd, btnUsunCecheProd, btnCzyscCecheProd
+            });
+
+            leftPanel.Controls.Add(_dgvProduktCechy);
+            leftPanel.Controls.Add(topLeft);
+            leftPanel.Controls.Add(bottomLeft);
+
+            // --- PRAWA STRONA: słownik cech technicznych ---
+            var rightPanel = new Panel { Dock = DockStyle.Fill, Margin = new Padding(6, 0, 0, 0) };
+
+            var topRight = new Panel { Dock = DockStyle.Top, Height = 46 };
+            topRight.Controls.Add(Lbl("Słownik dostępnych cech technicznych", 10, 13));
+
+            _dgvSlownikCech = NowyGrid();
+            _dgvSlownikCech.DataBindingComplete += (_, _) =>
+            {
+                UkryjKolumne(_dgvSlownikCech, "Etykieta");
+                UstawNaglowek(_dgvSlownikCech, "Id", "ID");
+                UstawNaglowek(_dgvSlownikCech, "NazwaCechy", "Nazwa cechy");
+                UstawNaglowek(_dgvSlownikCech, "Jednostka", "Jednostka");
+            };
+            _dgvSlownikCech.SelectionChanged += (_, _) =>
+            {
+                if (_dgvSlownikCech.CurrentRow?.DataBoundItem is not CechaTechniczna c) return;
+                _wybranaDefCechyId = c.Id;
+                _txtSlownikCechaNazwa.Text = c.NazwaCechy;
+                _txtSlownikCechaJedn.Text = c.Jednostka ?? string.Empty;
+            };
+
+            var bottomRight = new GroupBox
+            {
+                Text = "Zarządzanie słownikiem cech",
+                Dock = DockStyle.Bottom,
+                Height = 125
+            };
+            _txtSlownikCechaNazwa = new TextBox { Location = new Point(62, 26), Width = 155 };
+            _txtSlownikCechaJedn = new TextBox { Location = new Point(292, 26), Width = 90 };
+
+            var btnDodajDef = new Button { Text = "Dodaj", Location = new Point(10, 70), Width = 80, Height = 32 };
+            var btnZapiszDef = new Button { Text = "Zapisz", Location = new Point(98, 70), Width = 80, Height = 32 };
+            var btnUsunDef = new Button { Text = "Usuń", Location = new Point(186, 70), Width = 80, Height = 32 };
+            var btnCzyscDef = new Button { Text = "Wyczyść", Location = new Point(274, 70), Width = 85, Height = 32 };
+
+            btnDodajDef.Click += (_, _) => Wykonaj(() =>
+            {
+                _cechaRepo.Dodaj(new CechaTechniczna
+                {
+                    NazwaCechy = _txtSlownikCechaNazwa.Text,
+                    Jednostka = _txtSlownikCechaJedn.Text
+                });
+                WyczyscDefCechy();
+                OdswiezSlownikCech();
+            });
+            btnZapiszDef.Click += (_, _) => Wykonaj(() =>
+            {
+                if (_wybranaDefCechyId == 0)
+                    throw new ArgumentException("Najpierw wybierz cechę ze słownika.");
+                _cechaRepo.Aktualizuj(new CechaTechniczna
+                {
+                    Id = _wybranaDefCechyId,
+                    NazwaCechy = _txtSlownikCechaNazwa.Text,
+                    Jednostka = _txtSlownikCechaJedn.Text
+                });
+                OdswiezSlownikCech();
+            });
+            btnUsunDef.Click += (_, _) => Wykonaj(() =>
+            {
+                if (_wybranaDefCechyId == 0) return;
+                if (MessageBox.Show("Usunąć wybraną cechę ze słownika?", "Potwierdzenie", MessageBoxButtons.YesNo) == DialogResult.Yes)
+                {
+                    _cechaRepo.Usun(_wybranaDefCechyId);
+                    WyczyscDefCechy();
+                    OdswiezSlownikCech();
+                }
+            });
+            btnCzyscDef.Click += (_, _) => WyczyscDefCechy();
+
+            bottomRight.Controls.AddRange(new Control[]
+            {
+        Lbl("Nazwa:", 10, 29), _txtSlownikCechaNazwa,
+        Lbl("Jednostka:", 225, 29), _txtSlownikCechaJedn,
+        btnDodajDef, btnZapiszDef, btnUsunDef, btnCzyscDef
+            });
+
+            rightPanel.Controls.Add(_dgvSlownikCech);
+            rightPanel.Controls.Add(topRight);
+            rightPanel.Controls.Add(bottomRight);
+
+            layout.Controls.Add(leftPanel, 0, 0);
+            layout.Controls.Add(rightPanel, 1, 0);
+            page.Controls.Add(layout);
+            return page;
+        }
+
         // ==================== ODŚWIEŻANIE ====================
         private void OdswiezWszystko()
         {
@@ -547,6 +755,7 @@ namespace Projekt_OPP
             _cbStanLok.DataSource = new List<LokalizacjaMagazynowa>(lokalizacje); _cbStanLok.DisplayMember = "Kod"; _cbStanLok.ValueMember = "Id";
             _cbPzLok.DataSource = new List<LokalizacjaMagazynowa>(lokalizacje); _cbPzLok.DisplayMember = "Kod"; _cbPzLok.ValueMember = "Id";
 
+            OdswiezSlownikCech();
             OdswiezProdukty();
             OdswiezStany();
             OdswiezKlientow();
@@ -564,6 +773,14 @@ namespace Projekt_OPP
             _cbStanProd.DataSource = new List<ProduktBazowy>(wszystkie); _cbStanProd.DisplayMember = "Nazwa"; _cbStanProd.ValueMember = "Id";
             _cbNoweZamProd.DataSource = new List<ProduktBazowy>(wszystkie); _cbNoweZamProd.DisplayMember = "Nazwa"; _cbNoweZamProd.ValueMember = "Id";
             _cbPzProdukt.DataSource = new List<ProduktBazowy>(wszystkie); _cbPzProdukt.DisplayMember = "Nazwa"; _cbPzProdukt.ValueMember = "Id";
+
+            int? idProdCechy = (_cbCechaProdukt.SelectedItem as ProduktBazowy)?.Id;
+            _cbCechaProdukt.DisplayMember = "Nazwa";
+            _cbCechaProdukt.ValueMember = "Id";
+            _cbCechaProdukt.DataSource = new List<ProduktBazowy>(wszystkie);
+            if (idProdCechy.HasValue && wszystkie.Any(p => p.Id == idProdCechy.Value))
+                _cbCechaProdukt.SelectedValue = idProdCechy.Value;
+            OdswiezCechyProduktu();
         }
 
         private void OdswiezStany() => _dgvStany.DataSource = _stanRepo.PobierzFiltrowane(_chkTylkoBraki.Checked);
@@ -597,6 +814,64 @@ namespace Projekt_OPP
         {
             try { akcja(); }
             catch (Exception ex) { PokazBlad(ex); }
+        }
+
+        private void OdswiezSlownikCech()
+        {
+            int? idWybranej = (_cbCechaSlownik.SelectedItem as CechaTechniczna)?.Id;
+            var cechy = _cechaRepo.PobierzWszystkie();
+
+            _dgvSlownikCech.DataSource = cechy;
+            _cbCechaSlownik.DisplayMember = "Etykieta";
+            _cbCechaSlownik.ValueMember = "Id";
+            _cbCechaSlownik.DataSource = new List<CechaTechniczna>(cechy);
+
+            if (idWybranej.HasValue && cechy.Any(c => c.Id == idWybranej.Value))
+                _cbCechaSlownik.SelectedValue = idWybranej.Value;
+            if (cechy.Count == 0)
+                WyczyscDefCechy();
+
+            OdswiezCechyProduktu();
+        }
+
+        private void OdswiezCechyProduktu()
+        {
+            if (_cbCechaProdukt.SelectedItem is not ProduktBazowy prod)
+            {
+                _dgvProduktCechy.DataSource = null;
+                WyczyscCecheProduktu();
+                return;
+            }
+
+            var lista = _cechaRepo.PobierzCechyProduktu(prod.Id);
+            _dgvProduktCechy.DataSource = lista;
+            if (lista.Count == 0)
+                WyczyscCecheProduktu();
+        }
+
+        private void WyczyscCecheProduktu()
+        {
+            _wybranaCechaProduktuId = 0;
+            _txtCechaWartosc.Clear();
+        }
+
+        private void WyczyscDefCechy()
+        {
+            _wybranaDefCechyId = 0;
+            _txtSlownikCechaNazwa.Clear();
+            _txtSlownikCechaJedn.Clear();
+        }
+
+        private static void UkryjKolumne(DataGridView grid, string nazwa)
+        {
+            if (grid.Columns.Contains(nazwa))
+                grid.Columns[nazwa].Visible = false;
+        }
+
+        private static void UstawNaglowek(DataGridView grid, string nazwa, string tekst)
+        {
+            if (grid.Columns.Contains(nazwa))
+                grid.Columns[nazwa].HeaderText = tekst;
         }
     }
 }
