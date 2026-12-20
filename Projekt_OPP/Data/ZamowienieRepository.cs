@@ -1,6 +1,4 @@
-﻿
-using Pro.Data;
-using Projekt_OPP.Data;
+﻿using Projekt_OPP.Data;
 using Projekt_OPP.Models;
 using System;
 using System.Collections.Generic;

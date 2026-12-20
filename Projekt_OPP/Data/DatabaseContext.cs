@@ -3,8 +3,7 @@ using System.Globalization;
 using System.IO;
 using Microsoft.Data.Sqlite;
 
-namespace Pro
-    .Data;
+namespace Projekt_OPP.Data;
 
 public class DatabaseContext
 {
