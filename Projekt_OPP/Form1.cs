@@ -123,7 +123,7 @@ namespace Projekt_OPP
         private static Label Lbl(string text, int x, int y) =>
             new() { Text = text, Location = new Point(x, y), AutoSize = true };
 
-        // ==================== ZAKŁADKA: PRODUKTY ====================
+        // PRODUKTY 
         private TabPage ZbudujZakladkeProdukty()
         {
             var page = new TabPage("Produkty");
@@ -265,7 +265,7 @@ namespace Projekt_OPP
             _chkProdAktywny.Checked = true;
         }
 
-        // ==================== ZAKŁADKA: STANY MAGAZYNOWE ====================
+        // STANY MAGAZYNOWE 
         private TabPage ZbudujZakladkeStany()
         {
             var page = new TabPage("Stany magazynowe");
@@ -342,7 +342,7 @@ namespace Projekt_OPP
             return page;
         }
 
-        // ==================== ZAKŁADKA: KLIENCI ====================
+        // KLIENCI 
         private TabPage ZbudujZakladkeKlienci()
         {
             var page = new TabPage("Klienci");
@@ -436,7 +436,7 @@ namespace Projekt_OPP
             => KlientFactory.Utworz(id, _cbKlTyp.SelectedItem?.ToString() ?? "DETAL",
                 _txtKlNazwa.Text, _txtKlNip.Text, _txtKlEmail.Text, _txtKlTel.Text);
 
-        // ==================== ZAKŁADKA: ZAMÓWIENIA ====================
+        //ZAMÓWIENIA 
         private TabPage ZbudujZakladkeZamowienia()
         {
             var page = new TabPage("Zamówienia");
@@ -503,7 +503,7 @@ namespace Projekt_OPP
             return page;
         }
 
-        // ==================== ZAKŁADKA: DOSTAWY PZ ====================
+        //  DOSTAWY PZ 
         private TabPage ZbudujZakladkeDostawy()
         {
             var page = new TabPage("Dostawy PZ");
@@ -738,7 +738,7 @@ namespace Projekt_OPP
             return page;
         }
 
-        // ==================== ODŚWIEŻANIE ====================
+        //  ODŚWIEŻANIE 
         private void OdswiezWszystko()
         {
             var kat = _slownikRepo.PobierzKategorie();
